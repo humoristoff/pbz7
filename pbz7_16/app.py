@@ -26,6 +26,14 @@ def build_query(params):
     clean = {k: v for k, v in params.items() if v not in (None, "")}
     return "?" + urlencode(clean) if clean else "/"
 
+def edu_badge_class(edu_text):
+    low = (edu_text or "").lower()
+    if "незаконч" in low:
+        return "edu-amber"
+    if "высш" in low:
+        return "edu-blue"
+    return "edu-slate"
+
 def render_page(sort_col="reader_id", sort_dir="asc", page=1, edit_id=None, select_id=None, message="", error=""):
     if sort_col not in ALLOWED_SORT:
         sort_col = "reader_id"
@@ -33,6 +41,7 @@ def render_page(sort_col="reader_id", sort_dir="asc", page=1, edit_id=None, sele
 
     conn = get_connection()
     total_rows = conn.execute("SELECT COUNT(*) FROM readers").fetchone()[0]
+    higher_edu = conn.execute("SELECT COUNT(*) FROM readers WHERE lower(education) LIKE '%высш%'").fetchone()[0]
     total_pages = max(1, math.ceil(total_rows / PAGE_SIZE))
     page = max(1, min(page, total_pages))
     offset = (page - 1) * PAGE_SIZE
@@ -51,7 +60,8 @@ def render_page(sort_col="reader_id", sort_dir="asc", page=1, edit_id=None, sele
         ).fetchone()
     conn.close()
 
-    header_cells = ['<th class="col-actions">Действия</th>']
+    # Заголовки колонок (колонка действий справа!)
+    header_cells = []
     for col_key, col_title in ALLOWED_SORT.items():
         next_dir = "desc" if (sort_col == col_key and sort_dir == "asc") else "asc"
         arrow = ""
@@ -59,6 +69,7 @@ def render_page(sort_col="reader_id", sort_dir="asc", page=1, edit_id=None, sele
             arrow = " ▲" if sort_dir == "asc" else " ▼"
         href = build_query({"sort": col_key, "dir": next_dir, "page": 1, "select": select_id})
         header_cells.append(f'<th><a href="{esc(href)}">{esc(col_title)}{arrow}</a></th>')
+    header_cells.append('<th class="col-actions-th">Действия</th>')
 
     body_rows = []
     for idx, r in enumerate(rows):
@@ -79,39 +90,40 @@ def render_page(sort_col="reader_id", sort_dir="asc", page=1, edit_id=None, sele
                     <input type="hidden" name="sort" value="{esc(sort_col)}">
                     <input type="hidden" name="dir" value="{esc(sort_dir)}">
                     <input type="hidden" name="page" value="{page}">
-                    <td class="col-actions">
-                        <button type="submit" class="btn-link btn-save">Сохранить</button>
-                        <a class="btn-link btn-cancel" href="{esc(cancel_href)}">Отмена</a>
-                    </td>
-                    <td class="num-col">{esc(pk)}</td>
+                    <td><span class="id-badge">#{esc(pk)}</span></td>
                     <td><input type="text" name="full_name" value="{esc(r['full_name'])}" class="cell-input" required></td>
                     <td><input type="text" name="address" value="{esc(r['address'])}" class="cell-input" required></td>
                     <td><input type="text" name="phone" value="{esc(r['phone'])}" class="cell-input" required></td>
                     <td><input type="text" name="education" value="{esc(r['education'])}" class="cell-input" required></td>
+                    <td class="col-actions">
+                        <button type="submit" class="act-btn act-save">Сохранить</button>
+                        <a class="act-btn act-cancel" href="{esc(cancel_href)}">Отмена</a>
+                    </td>
                 </form>
             </tr>
             """)
         else:
             edit_href = build_query({"sort": sort_col, "dir": sort_dir, "page": page, "edit": pk, "select": select_id})
             sel_href = build_query({"sort": sort_col, "dir": sort_dir, "page": page, "select": pk})
+            eb_cls = edu_badge_class(r["education"])
             body_rows.append(f"""
             <tr{cls_attr}>
+                <td><span class="id-badge">#{esc(pk)}</span></td>
+                <td><b>{esc(r['full_name'])}</b></td>
+                <td>{esc(r['address'])}</td>
+                <td class="nowrap-col">{esc(r['phone'])}</td>
+                <td><span class="edu-badge {eb_cls}">{esc(r['education'])}</span></td>
                 <td class="col-actions">
-                    <a class="btn-link" href="{esc(edit_href)}">Изменить</a>
+                    <a class="act-btn act-sel" href="{esc(sel_href)}">Выбрать</a>
+                    <a class="act-btn act-edit" href="{esc(edit_href)}">Изм.</a>
                     <form method="POST" action="/delete" class="inline-form" onsubmit="return confirm('Удалить читателя №{esc(pk)}?');">
                         <input type="hidden" name="reader_id" value="{esc(pk)}">
                         <input type="hidden" name="sort" value="{esc(sort_col)}">
                         <input type="hidden" name="dir" value="{esc(sort_dir)}">
                         <input type="hidden" name="page" value="{page}">
-                        <button type="submit" class="btn-link btn-del">Удалить</button>
+                        <button type="submit" class="act-btn act-del">Удал.</button>
                     </form>
-                    <a class="btn-link" href="{esc(sel_href)}">Выбрать</a>
                 </td>
-                <td class="num-col">{esc(pk)}</td>
-                <td>{esc(r['full_name'])}</td>
-                <td>{esc(r['address'])}</td>
-                <td class="nowrap-col">{esc(r['phone'])}</td>
-                <td>{esc(r['education'])}</td>
             </tr>
             """)
 
@@ -121,22 +133,21 @@ def render_page(sort_col="reader_id", sort_dir="asc", page=1, edit_id=None, sele
     pager_links = []
     for p in range(1, total_pages + 1):
         if p == page:
-            pager_links.append(f'<span class="page-current">{p}</span>')
+            pager_links.append(f'<span class="pg-dot pg-dot-active">{p}</span>')
         else:
             href = build_query({"sort": sort_col, "dir": sort_dir, "page": p, "select": select_id})
-            pager_links.append(f'<a class="page-link" href="{esc(href)}">{p}</a>')
+            pager_links.append(f'<a class="pg-dot" href="{esc(href)}">{p}</a>')
 
     selected_panel = ""
     if selected_row:
         selected_panel = f"""
-        <div class="selected-card">
-            <div class="selected-title">Выбранная карточка читателя (Enable Selection):</div>
-            <div class="selected-grid">
-                <span><b>Билет №:</b> {esc(selected_row['reader_id'])}</span>
-                <span><b>ФИО:</b> {esc(selected_row['full_name'])}</span>
-                <span><b>Адрес:</b> {esc(selected_row['address'])}</span>
-                <span><b>Телефон:</b> {esc(selected_row['phone'])}</span>
-                <span><b>Образование:</b> {esc(selected_row['education'])}</span>
+        <div class="selected-banner">
+            <div class="sel-head">Выбранный абонент — билет №{esc(selected_row['reader_id'])}</div>
+            <div class="sel-body">
+                <div><b>ФИО:</b> {esc(selected_row['full_name'])}</div>
+                <div><b>Адрес:</b> {esc(selected_row['address'])}</div>
+                <div><b>Телефон:</b> {esc(selected_row['phone'])}</div>
+                <div><b>Образование:</b> {esc(selected_row['education'])}</div>
             </div>
         </div>
         """
@@ -151,271 +162,324 @@ def render_page(sort_col="reader_id", sort_dir="asc", page=1, edit_id=None, sele
 <html lang="ru">
 <head>
     <meta charset="UTF-8">
-    <title>Web-приложение «Библиотека и абонемент» — Таблица «Читатели»</title>
+    <title>Портал «Читатели и абонемент» — Таблица «Читатели»</title>
     <style>
+        * {{ box-sizing: border-box; }}
         body {{
             margin: 0;
-            padding: 24px;
-            background: #EFF6FF;
+            background: #F1F5F9;
             font-family: "Segoe UI", Tahoma, Arial, sans-serif;
             color: #0F172A;
         }}
-        .container {{
-            max-width: 1120px;
-            margin: 0 auto;
-            background: #FFFFFF;
-            border: 1px solid #BFDBFE;
-            border-radius: 6px;
-            box-shadow: 0 2px 10px rgba(30, 58, 138, 0.08);
-            overflow: hidden;
-        }}
-        .page-header {{
-            background: #1E3A8A;
+        .navbar {{
+            background: #0F172A;
             color: #FFFFFF;
-            padding: 18px 24px;
-            border-bottom: 3px solid #172554;
-        }}
-        .page-header h1 {{
-            margin: 0;
-            font-size: 22px;
-            font-weight: 700;
-        }}
-        .page-subtitle {{
-            margin-top: 4px;
-            font-size: 13px;
-            color: #DBEAFE;
-        }}
-        .content {{
-            padding: 20px 24px 24px;
-        }}
-        .table-caption-bar {{
+            padding: 13px 28px;
             display: flex;
             justify-content: space-between;
             align-items: center;
-            margin-bottom: 12px;
+            border-bottom: 3px solid #2563EB;
         }}
-        .table-caption {{
+        .nav-brand {{
             font-size: 17px;
             font-weight: 700;
-            color: #1E3A8A;
-            margin: 0;
+            letter-spacing: 0.2px;
         }}
-        .table-meta {{
-            font-size: 13px;
-            color: #475569;
-        }}
-        /* Стиль GridView AutoFormat (Royal Navy / Professional) */
-        table.gridview {{
-            width: 100%;
-            border-collapse: collapse;
-            border: 1px solid #BFDBFE;
-            font-size: 14px;
-        }}
-        table.gridview th {{
+        .nav-tag {{
+            font-size: 12px;
             background: #1E3A8A;
-            color: #FFFFFF;
-            font-weight: 700;
-            text-align: left;
-            padding: 10px 10px;
-            border: 1px solid #1E40AF;
-            white-space: nowrap;
-        }}
-        table.gridview th a {{
-            color: #FFFFFF;
-            text-decoration: none;
-            display: block;
-        }}
-        table.gridview th a:hover {{
-            text-decoration: underline;
-        }}
-        table.gridview td {{
-            padding: 9px 10px;
-            border: 1px solid #DBEAFE;
-            background: #EFF6FF;
-            color: #0F172A;
-        }}
-        table.gridview tr.alt-row td {{
-            background: #FFFFFF;
-        }}
-        table.gridview tr.selected-row td {{
-            background: #2563EB !important;
-            color: #FFFFFF !important;
-            font-weight: 700;
-        }}
-        table.gridview tr.selected-row .btn-link {{
-            color: #FFFFFF;
-        }}
-        table.gridview tr.edit-row td {{
-            background: #FFFBEB !important;
-        }}
-        .col-actions {{
-            white-space: nowrap;
-            width: 195px;
-        }}
-        .num-col {{
-            text-align: center;
-        }}
-        .nowrap-col {{
-            white-space: nowrap;
-        }}
-        .inline-form {{
-            display: inline;
-            margin: 0;
-        }}
-        .btn-link {{
-            background: none;
-            border: none;
-            padding: 2px 4px;
-            color: #1D4ED8;
-            font-family: inherit;
-            font-size: 13px;
+            color: #DBEAFE;
+            padding: 4px 12px;
+            border-radius: 999px;
             font-weight: 600;
-            text-decoration: underline;
-            cursor: pointer;
         }}
-        .btn-link:hover {{
-            color: #1E3A8A;
+        .wrapper {{
+            max-width: 1140px;
+            margin: 18px auto 24px;
+            padding: 0 20px;
         }}
-        .btn-del {{ color: #DC2626; }}
-        .btn-save {{ color: #047857; }}
-        .btn-cancel {{ color: #475569; }}
-        .cell-input {{
-            width: 96%;
-            padding: 4px 6px;
-            border: 1px solid #3B82F6;
-            border-radius: 3px;
-            font-size: 13px;
-            box-sizing: border-box;
-        }}
-        .pager-row td {{
-            background: #DBEAFE !important;
-            color: #1E3A8A !important;
-            text-align: right;
-            padding: 8px 12px;
-            font-size: 13px;
-        }}
-        .page-link, .page-current {{
-            display: inline-block;
-            padding: 2px 8px;
-            margin-left: 4px;
-            border-radius: 3px;
-            text-decoration: none;
-            font-weight: 700;
-        }}
-        .page-link {{
-            background: #FFFFFF;
-            color: #1E3A8A;
-            border: 1px solid #1E3A8A;
-        }}
-        .page-link:hover {{
-            background: #1E3A8A;
-            color: #FFFFFF;
-        }}
-        .page-current {{
-            background: #1E3A8A;
-            color: #FFFFFF;
-            border: 1px solid #1E3A8A;
-        }}
-        .selected-card {{
-            margin-top: 14px;
-            padding: 12px 16px;
-            background: #EFF6FF;
-            border-left: 4px solid #1E3A8A;
-            border-radius: 3px;
-            font-size: 13px;
-        }}
-        .selected-title {{
-            font-weight: 700;
-            color: #1E3A8A;
-            margin-bottom: 6px;
-        }}
-        .selected-grid {{
-            display: flex;
-            flex-wrap: wrap;
-            gap: 16px;
-        }}
-        .add-panel {{
-            margin-top: 18px;
-            padding: 14px 16px;
-            background: #F8FAFC;
-            border: 1px solid #BFDBFE;
-            border-radius: 4px;
-        }}
-        .add-panel h3 {{
-            margin: 0 0 10px 0;
-            font-size: 14px;
-            color: #1E3A8A;
-        }}
-        .add-form {{
+        /* KPI-карточки */
+        .kpi-grid {{
             display: grid;
-            grid-template-columns: 95px 1.3fr 1.4fr 150px 140px 115px;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 14px;
+            margin-bottom: 14px;
+        }}
+        .kpi-card {{
+            background: #FFFFFF;
+            border: 1px solid #CBD5E1;
+            border-top: 3px solid #2563EB;
+            border-radius: 8px;
+            padding: 12px 16px;
+        }}
+        .kpi-label {{
+            font-size: 11px;
+            text-transform: uppercase;
+            color: #64748B;
+            font-weight: 700;
+            letter-spacing: 0.5px;
+        }}
+        .kpi-value {{
+            margin-top: 4px;
+            font-size: 19px;
+            font-weight: 700;
+            color: #1E3A8A;
+        }}
+        .kpi-sub {{
+            font-size: 11px;
+            color: #64748B;
+            margin-top: 2px;
+        }}
+        /* Панель добавления НАД таблицей */
+        .add-bar {{
+            background: #FFFFFF;
+            border: 1px solid #CBD5E1;
+            border-radius: 8px;
+            padding: 12px 16px;
+            margin-bottom: 14px;
+        }}
+        .add-bar-title {{
+            font-size: 13px;
+            font-weight: 700;
+            color: #1E3A8A;
+            margin-bottom: 8px;
+        }}
+        .add-grid {{
+            display: grid;
+            grid-template-columns: 95px 1.3fr 1.4fr 150px 140px 120px;
             gap: 8px;
             align-items: center;
         }}
-        .add-form input {{
-            padding: 6px 8px;
-            border: 1px solid #93C5FD;
-            border-radius: 3px;
+        .add-grid input {{
+            padding: 6px 9px;
+            border: 1px solid #CBD5E1;
+            border-radius: 5px;
             font-size: 13px;
+            background: #F8FAFC;
             width: 100%;
-            box-sizing: border-box;
         }}
-        .btn-primary {{
+        .btn-add {{
             background: #2563EB;
             color: #FFFFFF;
-            border: 1px solid #1D4ED8;
-            border-radius: 3px;
+            border: none;
+            border-radius: 5px;
             padding: 7px 12px;
             font-size: 13px;
             font-weight: 700;
             cursor: pointer;
         }}
-        .btn-primary:hover {{
-            background: #1D4ED8;
+        .btn-add:hover {{ background: #1D4ED8; }}
+
+        /* Карточка таблицы */
+        .table-card {{
+            background: #FFFFFF;
+            border: 1px solid #CBD5E1;
+            border-radius: 8px;
+            overflow: hidden;
+            box-shadow: 0 1px 4px rgba(15, 23, 42, 0.05);
+        }}
+        .table-head-bar {{
+            padding: 12px 16px;
+            background: #EFF6FF;
+            border-bottom: 1px solid #BFDBFE;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }}
+        .table-head-bar h2 {{
+            margin: 0;
+            font-size: 16px;
+            color: #1E3A8A;
+        }}
+        .pager-inline {{
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            font-size: 12px;
+            color: #475569;
+        }}
+        .pg-dot {{
+            display: inline-block;
+            min-width: 26px;
+            text-align: center;
+            padding: 3px 7px;
+            border-radius: 999px;
+            background: #FFFFFF;
+            border: 1px solid #93C5FD;
+            color: #1E3A8A;
+            text-decoration: none;
+            font-weight: 700;
+        }}
+        .pg-dot:hover {{ background: #DBEAFE; }}
+        .pg-dot-active {{
+            background: #1E3A8A;
+            color: #FFFFFF;
+            border-color: #1E3A8A;
+        }}
+        table.gridview {{
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 13px;
+        }}
+        table.gridview th {{
+            background: #F8FAFC;
+            color: #1E3A8A;
+            font-weight: 700;
+            text-align: left;
+            padding: 10px 12px;
+            border-bottom: 2px solid #CBD5E1;
+            white-space: nowrap;
+        }}
+        table.gridview th a {{
+            color: #1E3A8A;
+            text-decoration: none;
+        }}
+        table.gridview th a:hover {{ color: #2563EB; text-decoration: underline; }}
+        .col-actions-th {{ text-align: right !important; }}
+        table.gridview td {{
+            padding: 10px 12px;
+            border-bottom: 1px solid #E2E8F0;
+            background: #FFFFFF;
+        }}
+        table.gridview tr.alt-row td {{ background: #F8FAFC; }}
+        table.gridview tr.selected-row td {{
+            background: #DBEAFE !important;
+            color: #1E3A8A !important;
+        }}
+        table.gridview tr.edit-row td {{ background: #FEFCE8 !important; }}
+        .id-badge {{
+            display: inline-block;
+            background: #EFF6FF;
+            color: #1E3A8A;
+            border: 1px solid #BFDBFE;
+            padding: 2px 7px;
+            border-radius: 999px;
+            font-weight: 700;
+            font-size: 12px;
+        }}
+        .edu-badge {{
+            display: inline-block;
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-size: 11px;
+            font-weight: 700;
+            white-space: nowrap;
+        }}
+        .edu-blue {{ background: #DBEAFE; color: #1E40AF; }}
+        .edu-amber {{ background: #FEF3C7; color: #92400E; }}
+        .edu-slate {{ background: #E2E8F0; color: #334155; }}
+        .nowrap-col {{ white-space: nowrap; }}
+        .col-actions {{
+            white-space: nowrap;
+            text-align: right;
+            width: 195px;
+        }}
+        .inline-form {{ display: inline; margin: 0; }}
+        .act-btn {{
+            display: inline-block;
+            padding: 3px 8px;
+            border-radius: 4px;
+            font-size: 11px;
+            font-weight: 700;
+            text-decoration: none;
+            border: 1px solid #CBD5E1;
+            background: #FFFFFF;
+            color: #1E3A8A;
+            cursor: pointer;
+            font-family: inherit;
+        }}
+        .act-sel {{ border-color: #93C5FD; color: #1D4ED8; }}
+        .act-edit {{ border-color: #CBD5E1; color: #334155; }}
+        .act-del {{ border-color: #FECACA; color: #DC2626; background: #FEF2F2; }}
+        .act-save {{ background: #1E3A8A; color: #FFFFFF; border-color: #1E3A8A; }}
+        .act-cancel {{ background: #F1F5F9; color: #475569; }}
+        .cell-input {{
+            width: 100%;
+            padding: 4px 6px;
+            border: 1px solid #3B82F6;
+            border-radius: 4px;
+            font-size: 12px;
+        }}
+        .selected-banner {{
+            margin-top: 14px;
+            background: #1E3A8A;
+            color: #FFFFFF;
+            border-radius: 8px;
+            padding: 12px 16px;
+            font-size: 13px;
+        }}
+        .sel-head {{
+            font-weight: 700;
+            font-size: 14px;
+            margin-bottom: 6px;
+            color: #DBEAFE;
+        }}
+        .sel-body {{
+            display: flex;
+            flex-wrap: wrap;
+            gap: 18px;
         }}
         .alert {{
             padding: 9px 14px;
             margin-bottom: 12px;
-            border-radius: 4px;
+            border-radius: 6px;
             font-size: 13px;
             font-weight: 600;
         }}
-        .alert-ok {{
-            background: #ECFDF5;
-            border: 1px solid #6EE7B7;
-            color: #065F46;
-        }}
-        .alert-err {{
-            background: #FEF2F2;
-            border: 1px solid #FCA5A5;
-            color: #991B1B;
-        }}
-        .empty-msg {{
-            text-align: center;
-            padding: 18px !important;
-            color: #64748B !important;
-        }}
-        .footer-note {{
-            margin-top: 14px;
-            font-size: 12px;
-            color: #64748B;
-            text-align: right;
-        }}
+        .alert-ok {{ background: #ECFDF5; border: 1px solid #6EE7B7; color: #065F46; }}
+        .alert-err {{ background: #FEF2F2; border: 1px solid #FCA5A5; color: #991B1B; }}
+        .empty-msg {{ text-align: center; padding: 18px; color: #64748B; }}
     </style>
 </head>
 <body>
-    <div class="container">
-        <div class="page-header">
-            <h1>Информационная система «Читатели и абонемент» (Web-приложение)</h1>
-            <div class="page-subtitle">Лабораторная работа №7 • Вариант 16 (Малич А.В.) • Табличное представление данных (GridView)</div>
-        </div>
-        <div class="content">
-            {alert_html}
-            <div class="table-caption-bar">
-                <h2 class="table-caption">Таблица «Читатели» (READERS)</h2>
-                <div class="table-meta">Всего читателей: <b>{total_rows}</b> | Страница <b>{page}</b> из <b>{total_pages}</b> | Сортировка: <b>{esc(ALLOWED_SORT[sort_col])}</b> ({'по убыванию' if sort_dir == 'desc' else 'по возрастанию'})</div>
-            </div>
+    <header class="navbar">
+        <div class="nav-brand">Абонемент библиотеки — Картотека читателей</div>
+        <div class="nav-tag">ЛР №7 • Вариант 16 • Малич А.В.</div>
+    </header>
 
+    <div class="wrapper">
+        {alert_html}
+
+        <section class="kpi-grid">
+            <div class="kpi-card">
+                <div class="kpi-label">Всего читателей в базе</div>
+                <div class="kpi-value">{total_rows} чел.</div>
+                <div class="kpi-sub">С высшим / нез. высшим: {higher_edu} чел.</div>
+            </div>
+            <div class="kpi-card">
+                <div class="kpi-label">Постраничный вывод</div>
+                <div class="kpi-value">Страница {page} / {total_pages}</div>
+                <div class="kpi-sub">По {PAGE_SIZE} записей на страницу</div>
+            </div>
+            <div class="kpi-card">
+                <div class="kpi-label">Активная сортировка</div>
+                <div class="kpi-value">{esc(ALLOWED_SORT[sort_col])} {'▼' if sort_dir == 'desc' else '▲'}</div>
+                <div class="kpi-sub">{'По убыванию' if sort_dir == 'desc' else 'По возрастанию'}</div>
+            </div>
+        </section>
+
+        <section class="add-bar">
+            <div class="add-bar-title">Регистрация нового читателя</div>
+            <form method="POST" action="/add" class="add-grid">
+                <input type="hidden" name="sort" value="{esc(sort_col)}">
+                <input type="hidden" name="dir" value="{esc(sort_dir)}">
+                <input type="number" name="reader_id" placeholder="Билет №" min="1" required>
+                <input type="text" name="full_name" placeholder="ФИО читателя" required>
+                <input type="text" name="address" placeholder="Адрес проживания" required>
+                <input type="text" name="phone" placeholder="Телефон" required>
+                <input type="text" name="education" placeholder="Образование" required>
+                <button type="submit" class="btn-add">Добавить</button>
+            </form>
+        </section>
+
+        <section class="table-card">
+            <div class="table-head-bar">
+                <h2>Таблица «Читатели» (READERS)</h2>
+                <div class="pager-inline">
+                    <span>Страницы:</span>
+                    {"".join(pager_links)}
+                </div>
+            </div>
             <table class="gridview">
                 <thead>
                     <tr>{"".join(header_cells)}</tr>
@@ -423,31 +487,10 @@ def render_page(sort_col="reader_id", sort_dir="asc", page=1, edit_id=None, sele
                 <tbody>
                     {"".join(body_rows)}
                 </tbody>
-                <tfoot>
-                    <tr class="pager-row">
-                        <td colspan="6">Страницы: {"".join(pager_links)}</td>
-                    </tr>
-                </tfoot>
             </table>
+        </section>
 
-            {selected_panel}
-
-            <div class="add-panel">
-                <h3>Зарегистрировать нового читателя</h3>
-                <form method="POST" action="/add" class="add-form">
-                    <input type="hidden" name="sort" value="{esc(sort_col)}">
-                    <input type="hidden" name="dir" value="{esc(sort_dir)}">
-                    <input type="number" name="reader_id" placeholder="Билет №" min="1" required>
-                    <input type="text" name="full_name" placeholder="ФИО читателя" required>
-                    <input type="text" name="address" placeholder="Адрес проживания" required>
-                    <input type="text" name="phone" placeholder="Телефон" required>
-                    <input type="text" name="education" placeholder="Образование" required>
-                    <button type="submit" class="btn-primary">Добавить</button>
-                </form>
-            </div>
-
-            <div class="footer-note">SQLite + Python HTTP Server • Поддержка сортировки, пагинации, выбора, редактирования, удаления и добавления записей</div>
-        </div>
+        {selected_panel}
     </div>
 </body>
 </html>
