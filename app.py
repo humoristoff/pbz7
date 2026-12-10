@@ -159,99 +159,103 @@ def render_page(sort_col="shifr", sort_dir="asc", page=1, edit_id=None, select_i
     <style>
         body {{
             margin: 0;
-            padding: 24px;
-            background: #F3F2F8;
-            font-family: "Segoe UI", Tahoma, Arial, sans-serif;
-            color: #1F2937;
+            padding: 20px;
+            background: #D8D4C4;
+            font-family: Tahoma, "Microsoft Sans Serif", Arial, sans-serif;
+            color: #000000;
         }}
         .container {{
             max-width: 1080px;
             margin: 0 auto;
-            background: #FFFFFF;
-            border: 1px solid #D1CEE2;
-            border-radius: 6px;
-            box-shadow: 0 2px 10px rgba(74, 60, 140, 0.08);
+            background: #ECE9D8;
+            border: 2px outset #FFFFFF;
+            box-shadow: 2px 2px 6px rgba(0, 0, 0, 0.2);
             overflow: hidden;
         }}
         .page-header {{
-            background: #4A3C8C;
-            color: #FFFFFF;
-            padding: 18px 24px;
-            border-bottom: 3px solid #35296B;
+            background: #ECE9D8;
+            color: #000080;
+            padding: 14px 20px 10px;
+            border-bottom: 2px groove #FFFFFF;
         }}
         .page-header h1 {{
             margin: 0;
-            font-size: 22px;
+            font-family: "Microsoft Sans Serif", Tahoma, sans-serif;
+            font-size: 20px;
             font-weight: 700;
+            color: #000080;
         }}
         .page-subtitle {{
             margin-top: 4px;
-            font-size: 13px;
-            color: #E7E7FF;
+            font-size: 12px;
+            color: #444444;
         }}
         .content {{
-            padding: 20px 24px 24px;
+            padding: 16px 20px 20px;
+            background: #ECE9D8;
         }}
         .table-caption-bar {{
             display: flex;
             justify-content: space-between;
             align-items: center;
-            margin-bottom: 12px;
+            margin-bottom: 10px;
         }}
         .table-caption {{
-            font-size: 17px;
+            font-family: "Microsoft Sans Serif", Tahoma, sans-serif;
+            font-size: 16px;
             font-weight: 700;
-            color: #4A3C8C;
+            color: #000080;
             margin: 0;
         }}
         .table-meta {{
-            font-size: 13px;
-            color: #555566;
+            font-size: 12px;
+            color: #333333;
         }}
-        /* Стиль ASP.NET GridView AutoFormat (Classic Purple / Slate) */
+        /* Стиль WinForms DataGridView / GridView (как в ЛР 5 и ЛР 6) */
         table.gridview {{
             width: 100%;
             border-collapse: collapse;
-            border: 1px solid #E7E7FF;
-            font-size: 14px;
+            border: 2px inset #FFFFFF;
+            background: #FFFFFF;
+            font-size: 13px;
         }}
         table.gridview th {{
-            background: #4A3C8C;
-            color: #F7F7F7;
+            background: #000080;
+            color: #FFFFFF;
             font-weight: 700;
             text-align: left;
-            padding: 10px 12px;
-            border: 1px solid #3C3073;
+            padding: 8px 10px;
+            border: 1px solid #00005A;
             white-space: nowrap;
         }}
         table.gridview th a {{
-            color: #F7F7F7;
+            color: #FFFFFF;
             text-decoration: none;
             display: block;
         }}
         table.gridview th a:hover {{
             text-decoration: underline;
-            color: #FFFFFF;
+            color: #E2EBF5;
         }}
         table.gridview td {{
-            padding: 9px 12px;
-            border: 1px solid #E7E7FF;
-            background: #E7E7FF;
-            color: #2B235A;
+            padding: 8px 10px;
+            border: 1px solid #D4D0C8;
+            background: #FFFFFF;
+            color: #000000;
         }}
         table.gridview tr.alt-row td {{
-            background: #F7F7F7;
+            background: #F4F7FC;
         }}
         table.gridview tr.selected-row td {{
-            background: #738A9C !important;
-            color: #F7F7F7 !important;
+            background: #000080 !important;
+            color: #FFFFFF !important;
             font-weight: 700;
         }}
         table.gridview tr.selected-row .btn-link {{
             color: #FFFFFF;
         }}
         table.gridview tr.edit-row td {{
-            background: #FFFBEB !important;
+            background: #FFF9DB !important;
         }}
         .col-actions {{
             white-space: nowrap;
@@ -268,76 +272,76 @@ def render_page(sort_col="shifr", sort_dir="asc", page=1, edit_id=None, select_i
             background: none;
             border: none;
             padding: 2px 5px;
-            color: #4A3C8C;
-            font-family: inherit;
-            font-size: 13px;
-            font-weight: 600;
+            color: #000080;
+            font-family: Tahoma, sans-serif;
+            font-size: 12px;
+            font-weight: 700;
             text-decoration: underline;
             cursor: pointer;
         }}
         .btn-link:hover {{
-            color: #1E1647;
+            color: #0000CC;
         }}
         .btn-del {{
-            color: #B91C1C;
+            color: #CC0000;
         }}
         .btn-save {{
-            color: #047857;
+            color: #006600;
         }}
         .btn-cancel {{
-            color: #4B5563;
+            color: #444444;
         }}
         .cell-input {{
             width: 95%;
-            padding: 4px 6px;
-            border: 1px solid #8B80BD;
-            border-radius: 3px;
-            font-size: 13px;
+            padding: 3px 6px;
+            border: 1px inset #808080;
+            background: #FFFFFF;
+            font-family: Tahoma, sans-serif;
+            font-size: 12px;
             box-sizing: border-box;
         }}
         .cell-sm {{ width: 78px; }}
         .cell-md {{ width: 130px; }}
         .pager-row td {{
-            background: #B5C7DE !important;
-            color: #4A3C8C !important;
+            background: #E2EBF5 !important;
+            color: #000080 !important;
             text-align: right;
-            padding: 8px 12px;
-            font-size: 13px;
+            padding: 7px 10px;
+            font-size: 12px;
+            border-top: 2px groove #FFFFFF;
         }}
         .page-link, .page-current {{
             display: inline-block;
             padding: 2px 8px;
             margin-left: 4px;
-            border-radius: 3px;
             text-decoration: none;
             font-weight: 700;
         }}
         .page-link {{
-            background: #FFFFFF;
-            color: #4A3C8C;
-            border: 1px solid #4A3C8C;
+            background: #F0EFEA;
+            color: #000080;
+            border: 1px outset #FFFFFF;
         }}
         .page-link:hover {{
-            background: #4A3C8C;
-            color: #FFFFFF;
+            background: #E2EBF5;
         }}
         .page-current {{
-            background: #4A3C8C;
+            background: #000080;
             color: #FFFFFF;
-            border: 1px solid #4A3C8C;
+            border: 1px inset #00005A;
         }}
         .selected-card {{
-            margin-top: 14px;
-            padding: 12px 16px;
-            background: #F4F6FA;
-            border-left: 4px solid #4A3C8C;
-            border-radius: 3px;
-            font-size: 13px;
+            margin-top: 12px;
+            padding: 10px 14px;
+            background: #F5F3E9;
+            border: 2px groove #FFFFFF;
+            border-left: 4px solid #000080;
+            font-size: 12px;
         }}
         .selected-title {{
             font-weight: 700;
-            color: #4A3C8C;
-            margin-bottom: 6px;
+            color: #000080;
+            margin-bottom: 5px;
         }}
         .selected-grid {{
             display: flex;
@@ -345,71 +349,73 @@ def render_page(sort_col="shifr", sort_dir="asc", page=1, edit_id=None, select_i
             gap: 16px;
         }}
         .add-panel {{
-            margin-top: 18px;
-            padding: 14px 16px;
-            background: #F9F8FD;
-            border: 1px solid #D8D4EB;
-            border-radius: 4px;
+            margin-top: 14px;
+            padding: 12px 14px;
+            background: #ECE9D8;
+            border: 2px groove #FFFFFF;
         }}
         .add-panel h3 {{
-            margin: 0 0 10px 0;
-            font-size: 14px;
-            color: #4A3C8C;
+            margin: 0 0 8px 0;
+            font-size: 13px;
+            color: #000080;
         }}
         .add-form {{
             display: grid;
-            grid-template-columns: 95px 1fr 1.3fr 140px 95px 120px;
+            grid-template-columns: 115px 1fr 1.3fr 140px 90px 120px;
             gap: 8px;
             align-items: center;
         }}
         .add-form input {{
-            padding: 6px 8px;
-            border: 1px solid #BDB7D9;
-            border-radius: 3px;
-            font-size: 13px;
+            padding: 5px 7px;
+            border: 1px inset #808080;
+            background: #FFFFFF;
+            font-family: Tahoma, sans-serif;
+            font-size: 12px;
             width: 100%;
             box-sizing: border-box;
         }}
         .btn-primary {{
-            background: #4A3C8C;
-            color: #FFFFFF;
-            border: 1px solid #35296B;
-            border-radius: 3px;
-            padding: 7px 12px;
-            font-size: 13px;
+            background: #E2EBF5;
+            color: #000080;
+            border: 2px outset #FFFFFF;
+            padding: 5px 12px;
+            font-family: Tahoma, sans-serif;
+            font-size: 12px;
             font-weight: 700;
             cursor: pointer;
         }}
         .btn-primary:hover {{
-            background: #382C6E;
+            background: #D0E0F5;
         }}
         .alert {{
-            padding: 9px 14px;
-            margin-bottom: 12px;
-            border-radius: 4px;
-            font-size: 13px;
-            font-weight: 600;
+            padding: 8px 12px;
+            margin-bottom: 10px;
+            border: 1px solid #808080;
+            font-size: 12px;
+            font-weight: 700;
         }}
         .alert-ok {{
-            background: #ECFDF5;
-            border: 1px solid #6EE7B7;
-            color: #065F46;
+            background: #EAF4EA;
+            border-color: #006600;
+            color: #006600;
         }}
         .alert-err {{
-            background: #FEF2F2;
-            border: 1px solid #FCA5A5;
-            color: #991B1B;
+            background: #FDF0F0;
+            border-color: #CC0000;
+            color: #CC0000;
         }}
         .empty-msg {{
             text-align: center;
             padding: 18px !important;
-            color: #6B7280 !important;
+            color: #555555 !important;
         }}
         .footer-note {{
-            margin-top: 14px;
-            font-size: 12px;
-            color: #6B7280;
-            text-align: right;
+            margin-top: 12px;
+            padding: 4px 8px;
+            background: #E6E3D3;
+            border: 1px inset #FFFFFF;
+            font-size: 11px;
+            color: #444444;
         }}
     </style>
 </head>
